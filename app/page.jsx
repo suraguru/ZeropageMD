@@ -1,20 +1,15 @@
 "use client";
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
     FileText,
     Download,
-    Settings,
     Type,
-    Moon,
-    Sun,
     Zap,
     Code,
     Image as ImageIcon,
     List,
-    Palette,
     Terminal,
     Sparkles,
-    Share2,
     Upload,
     Info,
     X,
@@ -22,7 +17,6 @@ import {
     Check
 } from 'lucide-react';
 import { marked } from 'marked';
-import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import renderMathInElement from 'katex/dist/contrib/auto-render';
 import hljs from 'highlight.js';
@@ -38,7 +32,6 @@ export default function ZeropageMD() {
     const [mobileTab, setMobileTab] = useState('editor'); // 'editor' | 'preview'
     const [isGenerating, setIsGenerating] = useState(false);
     const [showGuide, setShowGuide] = useState(false);
-    // const [libsLoaded, setLibsLoaded] = useState(false); // No longer needed with NPM
     const [scale, setScale] = useState(1);
 
     // Configuration State
@@ -51,227 +44,6 @@ export default function ZeropageMD() {
     const previewRef = useRef(null);
     const containerRef = useRef(null);
     const fileInputRef = useRef(null);
-
-    // --- Themes Definitions (Strictly Scoped) ---
-    const themes = {
-        standard: `
-      /* Standard Clean Theme */
-      .preview-content { font-family: 'Inter', sans-serif; color: #1f2937; line-height: 1.6; }
-      .preview-content h1 { color: #111827; border-bottom: 2px solid #e5e7eb; padding-bottom: 0.3em; margin-bottom: 0.8em; font-weight: 700; font-size: 2.25em; }
-      .preview-content h2 { color: #1f2937; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.2em; margin-top: 1.5em; margin-bottom: 0.8em; font-weight: 600; font-size: 1.75em; }
-      .preview-content p { margin-bottom: 1em; }
-      .preview-content a { color: #2563eb; text-decoration: none; font-weight: 500; }
-      .preview-content a:hover { text-decoration: underline; }
-      .preview-content blockquote { border-left: 4px solid #e5e7eb; color: #4b5563; padding-left: 1em; margin-left: 0; font-style: italic; }
-      .preview-content blockquote { border-left: 4px solid #e5e7eb; color: #4b5563; padding-left: 1em; margin-left: 0; font-style: italic; }
-      .preview-content code { 
-         background: rgba(0,0,0,0.1); 
-         color: #059669; 
-         font-family: 'JetBrains Mono', 'Consolas', monospace; 
-         border: 1px solid rgba(0,0,0,0.1);
-         border-radius: 4px; 
-         padding: 3px 6px; 
-      }
-    `,
-        professional: `
-      /* PROFESSIONAL / PRINT OPTIMIZED THEME */
-      .preview-content { font-family: 'Inter', 'Segoe UI', sans-serif; color: #000; font-size: 10.5pt; line-height: 1.45; }
-      .preview-content h1 { 
-        font-size: 20pt; 
-        font-weight: 800; 
-        color: #000; 
-        border-bottom: 2px solid #000; 
-        padding-bottom: 8px; 
-        margin-bottom: 16px; 
-        letter-spacing: -0.02em;
-      }
-      .preview-content h2 { 
-        font-size: 14pt; 
-        font-weight: 700; 
-        color: #000; 
-        margin-top: 24px; 
-        margin-bottom: 12px; 
-        border-bottom: 1px solid #e5e7eb;
-        padding-bottom: 4px;
-      }
-      .preview-content h3 { font-size: 12pt; font-weight: 700; margin-top: 18px; margin-bottom: 8px; color: #1f2937; }
-      .preview-content p { margin-bottom: 10px; text-align: justify; }
-      .preview-content ul, .preview-content ol { margin-bottom: 10px; padding-left: 24px; }
-      .preview-content li { margin-bottom: 4px; }
-      .preview-content code { 
-         background: rgba(0,0,0,0.1); 
-         color: #059669; 
-         font-family: 'JetBrains Mono', 'Consolas', monospace; 
-         border: 1px solid rgba(0,0,0,0.1);
-         border-radius: 4px; 
-         padding: 3px 6px; 
-         white-space: pre-wrap !important;
-      }
-      /* Pre block removed to inherit global dark theme (Neon style) */
-      .preview-content blockquote { 
-        border-left: 3px solid #000; 
-        margin: 16px 0; 
-        padding: 4px 0 4px 16px; 
-        color: #374151; 
-        font-style: italic;
-      }
-      .preview-content table { 
-        width: 100%; 
-        border-collapse: collapse; 
-        margin: 16px 0; 
-        font-size: 9.5pt;
-      }
-      .preview-content th { border-bottom: 2px solid #000; font-weight: 700; text-align: left; padding: 6px; }
-      .preview-content td { border-bottom: 1px solid #e5e7eb; padding: 6px; }
-      .preview-content img { max-width: 100%; height: auto; border-radius: 4px; border: 1px solid #e5e7eb; }
-    `,
-        zine: `
-      /* ZINE / Brutalist Theme - Improved Contrast & Readability */
-      .preview-content { font-family: 'Courier New', monospace; color: #000; }
-      .preview-content h1 { 
-        font-family: 'Helvetica', 'Arial', sans-serif; 
-        font-weight: 900; 
-        text-transform: uppercase; 
-        font-size: 3.5em; 
-        line-height: 1;
-        border-bottom: 6px solid #000; 
-        padding: 0.2em 0.5em 0.2em 0; 
-        margin-bottom: 0.8em; 
-        background: #ffff00; 
-        display: inline-block; 
-        transform: rotate(-1deg); 
-        box-shadow: 4px 4px 0px #000;
-      }
-      .preview-content h2 { 
-        font-family: 'Helvetica', 'Arial', sans-serif; 
-        font-weight: 800;
-        background: #000; 
-        color: #fff; 
-        display: inline-block; 
-        padding: 8px 20px; 
-        transform: skew(-5deg); 
-        margin-top: 1.5em;
-        margin-bottom: 0.5em;
-        box-shadow: 3px 3px 0px #999;
-      }
-      .preview-content p { font-size: 1.1em; line-height: 1.5; margin-bottom: 1.2em; }
-      .preview-content blockquote { 
-        border: 3px solid #000; 
-        padding: 1.5em; 
-        background: #ff00ff; 
-        color: #fff; 
-        box-shadow: 8px 8px 0px #000; 
-        font-style: normal; 
-        font-weight: bold; 
-        margin: 1.5em 0;
-      }
-      .preview-content a { 
-        background: #000; 
-        color: #fff; 
-        padding: 2px 6px; 
-        text-decoration: none; 
-        display: inline-block;
-        transition: transform 0.1s;
-      }
-      .preview-content img { border: 3px solid #000; box-shadow: 8px 8px 0px #000; }
-      .preview-content table { border: 3px solid #000; box-shadow: 4px 4px 0px #000; page-break-inside: avoid; break-inside: avoid; }
-      .preview-content th { background: #000; color: #fff; text-transform: uppercase; font-weight: 900; padding: 12px; }
-      .preview-content td { border: 2px solid #000; padding: 10px; }
-    `,
-        neon: `
-      /* Cyber / Neon Theme - Refined */
-      .preview-content { font-family: 'Segoe UI', system-ui, sans-serif; } /* Color handled by container for print safety */
-      .preview-content h1 { 
-        color: #d946ef; /* Darker Pink for visibility on white */
-        font-weight: 800; 
-        letter-spacing: -0.05em; 
-        font-size: 3em;
-        text-shadow: 0 0 10px rgba(217, 70, 239, 0.3);
-        border-bottom: 1px solid rgba(217, 70, 239, 0.3);
-        padding-bottom: 0.5em;
-        margin-bottom: 0.8em;
-      }
-      .preview-content h2 { 
-        color: #0891b2; /* Darker Cyan */
-        border-left: 4px solid #0891b2; 
-        padding-left: 15px; 
-        margin-top: 2em;
-        margin-bottom: 0.8em;
-        font-size: 2em;
-        letter-spacing: -0.02em;
-      }
-      .preview-content p { line-height: 1.7; font-size: 1.1em; margin-bottom: 1.2em; }
-      .preview-content code { 
-         /* Adaptation for Light/Dark handled by globals or specific overrides below */
-        background: rgba(0,0,0,0.1); 
-        color: #059669; /* darker green */
-        font-family: 'JetBrains Mono', 'Consolas', monospace; 
-        border: 1px solid rgba(0,0,0,0.1);
-        border-radius: 4px; 
-        padding: 3px 6px; 
-      }
-      .preview-content blockquote { 
-        border-left: 4px solid #7c3aed; 
-        background: rgba(124, 58, 237, 0.05); 
-        padding: 1.5em; 
-        color: #6d28d9; 
-        border-radius: 0 12px 12px 0; 
-        margin: 1.5em 0;
-      }
-      .preview-content a { 
-        color: #db2777; 
-        font-weight: 600; 
-        text-decoration: none; 
-        border-bottom: 1px dashed #db2777; 
-        transition: all 0.2s;
-      }
-      .preview-content th { background: #334155; color: #fff; text-transform: uppercase; letter-spacing: 0.05em; }
-      .preview-content td { border-color: #cbd5e1; color: inherit; }
-    `,
-        academic: `
-      /* Academic Theme - Normalized Layout */
-      .preview-content { font-family: 'Times New Roman', serif; color: #111; line-height: 2; font-size: 12pt; }
-      .preview-content h1 { 
-        text-align: center; 
-        font-size: 24pt; 
-        margin-bottom: 2em; 
-        font-weight: bold; 
-        color: #000;
-        letter-spacing: 0;
-        text-transform: none;
-      }
-      .preview-content h2 { 
-        font-size: 14pt; 
-        border-bottom: 1px solid #000; 
-        padding-bottom: 6px; 
-        margin-top: 2em; 
-        margin-bottom: 1em;
-        text-transform: uppercase; 
-        letter-spacing: 1px; 
-        font-weight: bold;
-      }
-      .preview-content p { 
-        text-align: justify; 
-        text-indent: 0; /* Modern acadamic often skips indent in favor of spacing, but standard uses spacing */
-        margin-bottom: 1.5em;
-      }
-      .preview-content blockquote { 
-        margin: 2em; 
-        font-size: 0.9em; 
-        color: #333;
-        border-left: none; /* Traditional style usually just indentation */
-        padding: 0;
-      }
-      .preview-content code { font-family: 'Courier', monospace; font-size: 0.9em; }
-      .preview-content a { color: #000; text-decoration: underline; }
-      .preview-content table { border-top: 2px solid #000; border-bottom: 2px solid #000; page-break-inside: avoid; break-inside: avoid; }
-      .preview-content th { border-bottom: 1px solid #000; font-weight: bold; text-align: center; }
-      .preview-content td { border: none; padding: 8px 12px; }
-    `,
-        custom: ''
-    };
-
-    // --- Effects ---
 
     // --- Effects ---
 
@@ -294,154 +66,129 @@ export default function ZeropageMD() {
 
     // Update HTML & Highlight & Math
     useEffect(() => {
-        // libsLoaded check removed
-        {
+        // --- Math Protection ---
+        // Marked eats backslashes and underscores, breaking LaTeX.
+        // Strategy: Replace math with placeholders -> Parse MD -> Restore Math
+        let protectedMd = markdown;
 
-            // --- Math Protection ---
-            // Marked eats backslashes and underscores, breaking LaTeX.
-            // Strategy: Replace math with placeholders -> Parse MD -> Restore Math
+        // --- Lenient Parsing Pre-processing ---
+        // 1. Lenient Headers: Fix "#Header" -> "# Header"
+        protectedMd = protectedMd.replace(/(^|\n)(#{1,6})([^\s#])/g, '$1$2 $3');
 
-            let protectedMd = markdown;
+        // 1b. Jammed Syntax Fix: "End)***Start" -> "End)** *Start" (Fixes bold+italic merge)
+        protectedMd = protectedMd.replace(/([)\].!?])\*\*\*([^\s\*])/g, '$1** *$2');
 
-            // --- Lenient Parsing Pre-processing ---
-            // 1. Lenient Headers: Fix "#Header" -> "# Header"
-            protectedMd = protectedMd.replace(/(^|\n)(#{1,6})([^\s#])/g, '$1$2 $3');
+        // 2. Lenient Unordered Lists: Fix "*Item" -> "* Item"
+        // Note: This might catch italic starts at beginning of line, but user requested bullet fix.
+        protectedMd = protectedMd.replace(/(^|\n)([\*\-\+])([^\s\*\-\+])/g, '$1$2 $3');
 
-            // 1b. Jammed Syntax Fix: "End)***Start" -> "End)** *Start" (Fixes bold+italic merge)
-            protectedMd = protectedMd.replace(/([)\].!?])\*\*\*([^\s\*])/g, '$1** *$2');
+        // 3. Lenient Numbered Lists: Fix "1.Item" -> "1. Item"
+        protectedMd = protectedMd.replace(/(^|\n)(\d+\.)([^\s\d])/g, '$1$2 $3');
 
-            // 2. Lenient Unordered Lists: Fix "*Item" -> "* Item"
-            // Note: This might catch italic starts at beginning of line, but user requested bullet fix.
-            protectedMd = protectedMd.replace(/(^|\n)([\*\-\+])([^\s\*\-\+])/g, '$1$2 $3');
+        // --- Question Heuristic ---
+        // If a numbered line ends with a '?', it's likely a Question Header, not a list item.
+        // Escape the dot so it renders as a paragraph: "4. Question?" -> "4\. Question?"
+        // This breaks the list context, so the next "1." starts a fresh list.
+        protectedMd = protectedMd.replace(/(^|\n)(\d+)\.([ \t].+?\?)/g, '$1$2\\.$3');
 
-            // 3. Lenient Numbered Lists: Fix "1.Item" -> "1. Item"
-            protectedMd = protectedMd.replace(/(^|\n)(\d+\.)([^\s\d])/g, '$1$2 $3');
+        // --- List Breaking Logic ---
+        // Prevent "loose lists" from merging by inserting an HTML comment break when a list seems to reset to "1."
+        // Pattern: [End of line item] -> [1-2 blank lines] -> [Start of "1. "]
+        protectedMd = protectedMd.replace(/(^|\n)(\d+\.[ \t].+)(\n{1,2})(1\.[ \t])/g, '$1$2\n\n<!-- list-break -->\n\n$4');
 
-            // --- Question Heuristic ---
-            // If a numbered line ends with a '?', it's likely a Question Header, not a list item.
-            // Escape the dot so it renders as a paragraph: "4. Question?" -> "4\. Question?"
-            // This breaks the list context, so the next "1." starts a fresh list.
-            protectedMd = protectedMd.replace(/(^|\n)(\d+)\.([ \t].+?\?)/g, '$1$2\\.$3');
+        const mathItems = [];
 
-            // --- List Breaking Logic ---
-            // Prevent "loose lists" from merging by inserting an HTML comment break when a list seems to reset to "1."
-            // Pattern: [End of line item] -> [1-2 blank lines] -> [Start of "1. "]
-            protectedMd = protectedMd.replace(/(^|\n)(\d+\.[ \t].+)(\n{1,2})(1\.[ \t])/g, '$1$2\n\n<!-- list-break -->\n\n$4');
+        // 1. Defuse Escaped Dollars (\$ -> unique placeholder)
+        const ESCAPED_DOLLAR = '%%%ESCAPED_DOLLAR%%%';
+        protectedMd = protectedMd.replace(/\\\$/g, ESCAPED_DOLLAR);
 
-            const mathItems = [];
+        // Helper: stash math match and return unique placeholder
+        const storeMathBlock = (fullMatch) => {
+            mathItems.push(fullMatch);
+            return `%%%MATH_ITEM_${mathItems.length - 1}%%%`;
+        };
 
-            // Helper: stash math match and return unique placeholder
-            const storeMath = (match) => {
-                mathItems.push(match);
-                return `%%%MATH_ITEM_${mathItems.length - 1}%%%`;
-            };
+        // 2. Protect Block Math ($$ ... $$), avoiding '$$$' (3 dollars) as a block start/end
+        protectedMd = protectedMd.replace(/(^|[^\$])(\$\$[\s\S]+?\$\$)(?!\$)/g, (match, prefix, block) => {
+            return prefix + storeMathBlock(block);
+        });
 
-            // 1. Defuse Escaped Dollars (\$ -> unique placeholder)
-            const ESCAPED_DOLLAR = '%%%ESCAPED_DOLLAR%%%';
-            protectedMd = protectedMd.replace(/\\\$/g, ESCAPED_DOLLAR);
+        // 3. Protect Inline Math ($ ... $)
+        // Permissive regex catches "$ \cup $" (spaces), while checking content to avoid currency false positives.
+        protectedMd = protectedMd.replace(/(^|[^\$])(\$([^$\n]+?)\$)(?!\$)/g, (match, prefix, fullMatch, innerContent) => {
+            const isCurrency = /^\s*\d/.test(innerContent); // Starts with digit? "$50"
+            const hasLatex = /[\\{}^_]/.test(innerContent); // Has LaTeX chars? \cup, ^{2}, _{i}
+            const hasStrictSpacing = !/^\s/.test(innerContent) && !/\s$/.test(innerContent) && !isCurrency;
 
-            // 2. Protect Block Math ($$ ... $$)
-            // We use a safe regex that avoids matching '$$$' (3 dollars) as a block start/end
-            // We capture the character BEFORE the $$ to ensure it's not a $
+            if (hasLatex || hasStrictSpacing) {
+                return prefix + storeMathBlock(fullMatch);
+            }
+            return match;
+        });
 
-            // Actually, simply replacing the whole match (minus prefix) is cleaner.
-            // Redoing the replacement logic to be simpler:
+        // 3b. Protect LaTeX delimiters \[ ... \] (Display Math)
+        protectedMd = protectedMd.replace(/(\\\[[\s\S]+?\\\])/g, (match) => {
+            return storeMathBlock(match);
+        });
 
-            const storeMathBlock = (fullMatch) => {
-                mathItems.push(fullMatch);
-                return `%%%MATH_ITEM_${mathItems.length - 1}%%%`;
-            };
+        // 3c. Protect LaTeX delimiters \( ... \) (Inline Math)
+        protectedMd = protectedMd.replace(/(\\\([\s\S]+?\\\))/g, (match) => {
+            return storeMathBlock(match);
+        });
 
-            // RE-RUN regex with simpler callback structure
-            protectedMd = protectedMd.replace(/(^|[^\$])(\$\$[\s\S]+?\$\$)(?!\$)/g, (match, prefix, block) => {
-                return prefix + storeMathBlock(block);
-            });
+        // 4. Parse Markdown into HTML
+        let rawHtml = marked.parse(protectedMd);
 
-            // 3. Protect Inline Math ($ ... $)
-            // We use a more permissive regex to catch "$ \cup $" (spaces), but check content to avoid currency false positives.
-            // Match: $ ... $ (lazy, single line)
-            protectedMd = protectedMd.replace(/(^|[^\$])(\$([^$\n]+?)\$)(?!\$)/g, (match, prefix, fullMatch, innerContent) => {
-                // Heuristics to decide if this is Math or Currency/Text
-                const isCurrency = /^\s*\d/.test(innerContent); // Starts with digit? "$50"
-                const hasLatex = /[\\{}^_]/.test(innerContent); // Has LaTeX chars? \cup, ^{2}, _{i}
-                const hasStrictSpacing = !/^\s/.test(innerContent) && !/\s$/.test(innerContent) && !isCurrency;
+        // 5. Restore Math items (HTML Escaped) using a replacer callback so "$$" is not collapsed to "$"
+        mathItems.forEach((item, index) => {
+            const escaped = item
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
 
-                // Decision:
-                // 1. If it has explicit LaTeX syntax (\, {, }, ^, _), it's definitely math.
-                // 2. If it follows strict spacing (no spaces at ends) and isn't currency, it's safe math.
-                // 3. Otherwise, treat as text (ignore).
+            rawHtml = rawHtml.replace(`%%%MATH_ITEM_${index}%%%`, () => escaped);
+        });
 
-                if (hasLatex || hasStrictSpacing) {
-                    return prefix + storeMathBlock(fullMatch);
-                } else {
-                    return match; // Return original text (unprotected)
-                }
-            });
+        // 6. Restore Escaped Dollars (as literal '$')
+        rawHtml = rawHtml.split(ESCAPED_DOLLAR).join('$');
 
-            // 3b. Protect LaTeX delimiters \[ ... \] (Display Math)
-            protectedMd = protectedMd.replace(/(\\\[[\s\S]+?\\\])/g, (match) => {
-                return storeMathBlock(match);
-            });
+        setHtmlContent(rawHtml);
 
-            // 3c. Protect LaTeX delimiters \( ... \) (Inline Math)
-            protectedMd = protectedMd.replace(/(\\\([\s\S]+?\\\))/g, (match) => {
-                return storeMathBlock(match);
-            });
-
-            // 4. Parse Markdown into HTML
-            let rawHtml = marked.parse(protectedMd);
-
-            // 5. Restore Math items (HTML Escaped)
-            mathItems.forEach((item, index) => {
-                // Escape HTML chars so browser treats them as text (but KaTeX reads them correctly)
-                // We MUST restore the "$$" or "$" delimiters so KaTeX auto-render can find them!
-                const escaped = item
-                    .replace(/&/g, "&amp;")
-                    .replace(/</g, "&lt;")
-                    .replace(/>/g, "&gt;")
-                    .replace(/"/g, "&quot;")
-                    .replace(/'/g, "&#039;");
-
-                rawHtml = rawHtml.replace(`%%%MATH_ITEM_${index}%%%`, escaped);
-            });
-
-            // 6. Restore Escaped Dollars (as literal '$')
-            rawHtml = rawHtml.split(ESCAPED_DOLLAR).join('$');
-
-            setHtmlContent(rawHtml);
-
-            setTimeout(() => {
-                if (previewRef.current) {
-                    // Highlight Code
-                    if (hljs) {
-                        try {
-                            previewRef.current.querySelectorAll('pre code').forEach((block) => {
-                                hljs.highlightElement(block);
-                            });
-                        } catch (e) {
-                            console.warn("Highlight.js error:", e);
-                        }
-                    }
-                    // Render Math (KaTeX)
-                    if (renderMathInElement) {
-                        try {
-                            renderMathInElement(previewRef.current, {
-                                delimiters: [
-                                    { left: '$$', right: '$$', display: true },
-                                    { left: '$', right: '$', display: false },
-                                    { left: '\\(', right: '\\)', display: false },
-                                    { left: '\\[', right: '\\]', display: true }
-                                ],
-                                throwOnError: false,
-                                ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code"]
-                            });
-                        } catch (e) {
-                            console.warn("KaTeX error:", e);
-                        }
+        const renderTimer = setTimeout(() => {
+            if (previewRef.current) {
+                // Highlight Code
+                if (hljs) {
+                    try {
+                        previewRef.current.querySelectorAll('pre code').forEach((block) => {
+                            hljs.highlightElement(block);
+                        });
+                    } catch (e) {
+                        console.warn("Highlight.js error:", e);
                     }
                 }
-            }, 50);
-        }
+                // Render Math (KaTeX)
+                if (renderMathInElement) {
+                    try {
+                        renderMathInElement(previewRef.current, {
+                            delimiters: [
+                                { left: '$$', right: '$$', display: true },
+                                { left: '$', right: '$', display: false },
+                                { left: '\\(', right: '\\)', display: false },
+                                { left: '\\[', right: '\\]', display: true }
+                            ],
+                            throwOnError: false,
+                            ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code"]
+                        });
+                    } catch (e) {
+                        console.warn("KaTeX error:", e);
+                    }
+                }
+            }
+        }, 50);
+
+        return () => clearTimeout(renderTimer);
     }, [markdown, config.theme]);
 
     // Scaling Observer
@@ -482,6 +229,7 @@ export default function ZeropageMD() {
     };
 
     const handleDownloadDOC = () => {
+        if (!previewRef.current) return;
         const header = "<html xmlns:o='urn:schemas-microsoft-com:office:office' " +
             "xmlns:w='urn:schemas-microsoft-com:office:word' " +
             "xmlns='http://www.w3.org/TR/REC-html40'>" +
@@ -689,9 +437,7 @@ export default function ZeropageMD() {
     // Combine styles — in Custom mode, send strictly the user's custom CSS
     const finalStyles = isCustomTheme
         ? customCSS
-        : `${basePreviewCSS} \n ${themes[config.theme] || ''} \n ${customCSS}`;
-
-    // Loading check removed
+        : `${basePreviewCSS} \n ${THEMES[config.theme] || ''} \n ${customCSS}`;
 
     return (
         // Main Container - Fixed scrolling by ensuring height is 100vh and overflow is handled in children
@@ -945,8 +691,6 @@ export default function ZeropageMD() {
                                 <style dangerouslySetInnerHTML={{ __html: isCustomTheme ? `${customPreviewFallbackCSS}\n${finalStyles}` : finalStyles }} />
 
                                 <div dangerouslySetInnerHTML={{ __html: htmlContent }} />
-
-                                {/* Watermark - Removed */}
                             </div>
                         </div>
                     </div>
@@ -984,6 +728,224 @@ export default function ZeropageMD() {
 }
 
 // Subcomponents
+
+// Strictly scoped theme definitions hoisted to module scope to avoid reallocating per render
+const THEMES = {
+    standard: `
+      /* Standard Clean Theme */
+      .preview-content { font-family: 'Inter', sans-serif; color: #1f2937; line-height: 1.6; }
+      .preview-content h1 { color: #111827; border-bottom: 2px solid #e5e7eb; padding-bottom: 0.3em; margin-bottom: 0.8em; font-weight: 700; font-size: 2.25em; }
+      .preview-content h2 { color: #1f2937; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.2em; margin-top: 1.5em; margin-bottom: 0.8em; font-weight: 600; font-size: 1.75em; }
+      .preview-content p { margin-bottom: 1em; }
+      .preview-content a { color: #2563eb; text-decoration: none; font-weight: 500; }
+      .preview-content a:hover { text-decoration: underline; }
+      .preview-content blockquote { border-left: 4px solid #e5e7eb; color: #4b5563; padding-left: 1em; margin-left: 0; font-style: italic; }
+      .preview-content code { 
+         background: rgba(0,0,0,0.1); 
+         color: #059669; 
+         font-family: 'JetBrains Mono', 'Consolas', monospace; 
+         border: 1px solid rgba(0,0,0,0.1);
+         border-radius: 4px; 
+         padding: 3px 6px; 
+      }
+    `,
+    professional: `
+      /* PROFESSIONAL / PRINT OPTIMIZED THEME */
+      .preview-content { font-family: 'Inter', 'Segoe UI', sans-serif; color: #000; font-size: 10.5pt; line-height: 1.45; }
+      .preview-content h1 { 
+        font-size: 20pt; 
+        font-weight: 800; 
+        color: #000; 
+        border-bottom: 2px solid #000; 
+        padding-bottom: 8px; 
+        margin-bottom: 16px; 
+        letter-spacing: -0.02em;
+      }
+      .preview-content h2 { 
+        font-size: 14pt; 
+        font-weight: 700; 
+        color: #000; 
+        margin-top: 24px; 
+        margin-bottom: 12px; 
+        border-bottom: 1px solid #e5e7eb;
+        padding-bottom: 4px;
+      }
+      .preview-content h3 { font-size: 12pt; font-weight: 700; margin-top: 18px; margin-bottom: 8px; color: #1f2937; }
+      .preview-content p { margin-bottom: 10px; text-align: justify; }
+      .preview-content ul, .preview-content ol { margin-bottom: 10px; padding-left: 24px; }
+      .preview-content li { margin-bottom: 4px; }
+      .preview-content code { 
+         background: rgba(0,0,0,0.1); 
+         color: #059669; 
+         font-family: 'JetBrains Mono', 'Consolas', monospace; 
+         border: 1px solid rgba(0,0,0,0.1);
+         border-radius: 4px; 
+         padding: 3px 6px; 
+         white-space: pre-wrap !important;
+      }
+      /* Pre block removed to inherit global dark theme (Neon style) */
+      .preview-content blockquote { 
+        border-left: 3px solid #000; 
+        margin: 16px 0; 
+        padding: 4px 0 4px 16px; 
+        color: #374151; 
+        font-style: italic;
+      }
+      .preview-content table { 
+        width: 100%; 
+        border-collapse: collapse; 
+        margin: 16px 0; 
+        font-size: 9.5pt;
+      }
+      .preview-content th { border-bottom: 2px solid #000; font-weight: 700; text-align: left; padding: 6px; }
+      .preview-content td { border-bottom: 1px solid #e5e7eb; padding: 6px; }
+      .preview-content img { max-width: 100%; height: auto; border-radius: 4px; border: 1px solid #e5e7eb; }
+    `,
+    zine: `
+      /* ZINE / Brutalist Theme - Improved Contrast & Readability */
+      .preview-content { font-family: 'Courier New', monospace; color: #000; }
+      .preview-content h1 { 
+        font-family: 'Helvetica', 'Arial', sans-serif; 
+        font-weight: 900; 
+        text-transform: uppercase; 
+        font-size: 3.5em; 
+        line-height: 1;
+        border-bottom: 6px solid #000; 
+        padding: 0.2em 0.5em 0.2em 0; 
+        margin-bottom: 0.8em; 
+        background: #ffff00; 
+        display: inline-block; 
+        transform: rotate(-1deg); 
+        box-shadow: 4px 4px 0px #000;
+      }
+      .preview-content h2 { 
+        font-family: 'Helvetica', 'Arial', sans-serif; 
+        font-weight: 800;
+        background: #000; 
+        color: #fff; 
+        display: inline-block; 
+        padding: 8px 20px; 
+        transform: skew(-5deg); 
+        margin-top: 1.5em;
+        margin-bottom: 0.5em;
+        box-shadow: 3px 3px 0px #999;
+      }
+      .preview-content p { font-size: 1.1em; line-height: 1.5; margin-bottom: 1.2em; }
+      .preview-content blockquote { 
+        border: 3px solid #000; 
+        padding: 1.5em; 
+        background: #ff00ff; 
+        color: #fff; 
+        box-shadow: 8px 8px 0px #000; 
+        font-style: normal; 
+        font-weight: bold; 
+        margin: 1.5em 0;
+      }
+      .preview-content a { 
+        background: #000; 
+        color: #fff; 
+        padding: 2px 6px; 
+        text-decoration: none; 
+        display: inline-block;
+        transition: transform 0.1s;
+      }
+      .preview-content img { border: 3px solid #000; box-shadow: 8px 8px 0px #000; }
+      .preview-content table { border: 3px solid #000; box-shadow: 4px 4px 0px #000; page-break-inside: avoid; break-inside: avoid; }
+      .preview-content th { background: #000; color: #fff; text-transform: uppercase; font-weight: 900; padding: 12px; }
+      .preview-content td { border: 2px solid #000; padding: 10px; }
+    `,
+    neon: `
+      /* Cyber / Neon Theme - Refined */
+      .preview-content { font-family: 'Segoe UI', system-ui, sans-serif; } /* Color handled by container for print safety */
+      .preview-content h1 { 
+        color: #d946ef; /* Darker Pink for visibility on white */
+        font-weight: 800; 
+        letter-spacing: -0.05em; 
+        font-size: 3em;
+        text-shadow: 0 0 10px rgba(217, 70, 239, 0.3);
+        border-bottom: 1px solid rgba(217, 70, 239, 0.3);
+        padding-bottom: 0.5em;
+        margin-bottom: 0.8em;
+      }
+      .preview-content h2 { 
+        color: #0891b2; /* Darker Cyan */
+        border-left: 4px solid #0891b2; 
+        padding-left: 15px; 
+        margin-top: 2em;
+        margin-bottom: 0.8em;
+        font-size: 2em;
+        letter-spacing: -0.02em;
+      }
+      .preview-content p { line-height: 1.7; font-size: 1.1em; margin-bottom: 1.2em; }
+      .preview-content code { 
+         /* Adaptation for Light/Dark handled by globals or specific overrides below */
+        background: rgba(0,0,0,0.1); 
+        color: #059669; /* darker green */
+        font-family: 'JetBrains Mono', 'Consolas', monospace; 
+        border: 1px solid rgba(0,0,0,0.1);
+        border-radius: 4px; 
+        padding: 3px 6px; 
+      }
+      .preview-content blockquote { 
+        border-left: 4px solid #7c3aed; 
+        background: rgba(124, 58, 237, 0.05); 
+        padding: 1.5em; 
+        color: #6d28d9; 
+        border-radius: 0 12px 12px 0; 
+        margin: 1.5em 0;
+      }
+      .preview-content a { 
+        color: #db2777; 
+        font-weight: 600; 
+        text-decoration: none; 
+        border-bottom: 1px dashed #db2777; 
+        transition: all 0.2s;
+      }
+      .preview-content th { background: #334155; color: #fff; text-transform: uppercase; letter-spacing: 0.05em; }
+      .preview-content td { border-color: #cbd5e1; color: inherit; }
+    `,
+    academic: `
+      /* Academic Theme - Normalized Layout */
+      .preview-content { font-family: 'Times New Roman', serif; color: #111; line-height: 2; font-size: 12pt; }
+      .preview-content h1 { 
+        text-align: center; 
+        font-size: 24pt; 
+        margin-bottom: 2em; 
+        font-weight: bold; 
+        color: #000;
+        letter-spacing: 0;
+        text-transform: none;
+      }
+      .preview-content h2 { 
+        font-size: 14pt; 
+        border-bottom: 1px solid #000; 
+        padding-bottom: 6px; 
+        margin-top: 2em; 
+        margin-bottom: 1em;
+        text-transform: uppercase; 
+        letter-spacing: 1px; 
+        font-weight: bold;
+      }
+      .preview-content p { 
+        text-align: justify; 
+        text-indent: 0; /* Modern acadamic often skips indent in favor of spacing, but standard uses spacing */
+        margin-bottom: 1.5em;
+      }
+      .preview-content blockquote { 
+        margin: 2em; 
+        font-size: 0.9em; 
+        color: #333;
+        border-left: none; /* Traditional style usually just indentation */
+        padding: 0;
+      }
+      .preview-content code { font-family: 'Courier', monospace; font-size: 0.9em; }
+      .preview-content a { color: #000; text-decoration: underline; }
+      .preview-content table { border-top: 2px solid #000; border-bottom: 2px solid #000; page-break-inside: avoid; break-inside: avoid; }
+      .preview-content th { border-bottom: 1px solid #000; font-weight: bold; text-align: center; }
+      .preview-content td { border: none; padding: 8px 12px; }
+    `,
+    custom: ''
+};
 
 const GUIDE_SECTIONS = [
     {
