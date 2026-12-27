@@ -115,6 +115,8 @@ export async function POST(req) {
             return new NextResponse('HTML content is required', { status: 400, headers: corsHeaders });
         }
 
+        const isCustomTheme = themeConfig?.theme === 'custom';
+
         // We wrap the incoming HTML/CSS with standard dependencies (KaTeX, Highlight.js, fonts)
         // to ensure it renders identically to the frontend.
         const fullHtml = `
@@ -129,18 +131,30 @@ export async function POST(req) {
                 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700;800&family=Courier+Prime:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
                 
                 <style>
-                    /* Base reset to match browser */
-                    body { margin: 0; padding: 0; background-color: ${themeConfig?.darkModePdf ? '#1e1e1e' : '#ffffff'}; }
+                    /* Base reset to match browser (zero-specificity so Custom CSS overrides cleanly) */
+                    :where(body) { margin: 0; padding: 0; background-color: ${themeConfig?.darkModePdf ? '#1e1e1e' : '#ffffff'}; }
+
+                    ${isCustomTheme ? `
+                    /* Fallback layout only — any Custom CSS rule overrides these */
+                    :where(.preview-content) {
+                        box-sizing: border-box;
+                        width: 100%;
+                        padding: 20mm;
+                        min-height: auto;
+                    }
+                    ` : ''}
                     
                     /* The injected CSS from the frontend */
                     ${css}
 
+                    ${isCustomTheme ? '' : `
                     /* Important overrides for Puppeteer PDF */
                     .preview-content {
                         width: 100% !important; /* Let the A4 format dictate the width */
                         padding: 0 20mm !important; /* Hardcode the horizontal padding */
                         min-height: auto !important; /* Do not force height in PDF */
                     }
+                    `}
                 </style>
             </head>
             <body>
@@ -159,16 +173,20 @@ export async function POST(req) {
         // waitUntil: 'networkidle0' ensures fonts and stylesheets are fully loaded before rendering
         await page.setContent(fullHtml, { waitUntil: 'networkidle0' });
 
-        // Generate PDF
+        // Generate PDF (in Custom CSS mode, let user @page margins / .preview-content padding control layout)
         const pdfBuffer = await page.pdf({
             format: 'A4',
             printBackground: true,
-            margin: {
-                top: '20mm',
-                bottom: '20mm',
-                left: '0',
-                right: '0'
-            }
+            ...(isCustomTheme
+                ? {}
+                : {
+                    margin: {
+                        top: '20mm',
+                        bottom: '20mm',
+                        left: '0',
+                        right: '0'
+                    }
+                }),
         });
 
         return new NextResponse(pdfBuffer, {

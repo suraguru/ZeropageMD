@@ -15,7 +15,11 @@ import {
     Terminal,
     Sparkles,
     Share2,
-    Upload
+    Upload,
+    Info,
+    X,
+    Copy,
+    Check
 } from 'lucide-react';
 import { marked } from 'marked';
 import katex from 'katex';
@@ -33,12 +37,13 @@ export default function ZeropageMD() {
     const [activeTab, setActiveTab] = useState('markdown'); // 'markdown' | 'css'
     const [mobileTab, setMobileTab] = useState('editor'); // 'editor' | 'preview'
     const [isGenerating, setIsGenerating] = useState(false);
+    const [showGuide, setShowGuide] = useState(false);
     // const [libsLoaded, setLibsLoaded] = useState(false); // No longer needed with NPM
     const [scale, setScale] = useState(1);
 
     // Configuration State
     const [config, setConfig] = useState({
-        theme: 'zine', // 'standard' | 'zine' | 'neon' | 'academic'
+        theme: 'zine', // 'professional' | 'standard' | 'academic' | 'zine' | 'neon' | 'custom'
         darkModePdf: false,
         showLineNumbers: false
     });
@@ -263,115 +268,7 @@ export default function ZeropageMD() {
       .preview-content th { border-bottom: 1px solid #000; font-weight: bold; text-align: center; }
       .preview-content td { border: none; padding: 8px 12px; }
     `,
-        miktex: `
-      /* MiKTeX / Exam Theme - Rendered Document Style */
-      .preview-content { font-family: 'Inter', 'Segoe UI', sans-serif; color: #4b5563; line-height: 1.6; font-size: 11pt; }
-      .preview-content h1 { 
-        color: #1e3a8a; 
-        font-weight: 800; 
-        font-size: 24pt; 
-        text-transform: uppercase; 
-        margin-bottom: 8px; 
-        letter-spacing: -0.02em; 
-      }
-      .preview-content h2 { 
-        color: #6b7280; 
-        font-weight: 500; 
-        font-size: 13pt; 
-        margin-top: 0; 
-        margin-bottom: 24px; 
-      }
-      .preview-content h3 { 
-        color: #94a3b8; 
-        font-weight: 600; 
-        font-size: 10pt; 
-        text-transform: uppercase; 
-        letter-spacing: 1px; 
-        border-bottom: 2px solid #3b82f6; 
-        padding-bottom: 8px; 
-        margin-top: 24px; 
-        margin-bottom: 24px; 
-      }
-      .preview-content blockquote { 
-        background-color: #f0f4f8;
-        border-left: 4px solid #1e3a8a; 
-        padding: 16px 20px; 
-        color: #1e3a8a; 
-        font-weight: 700; 
-        margin: 0 0 24px 0; 
-        border-radius: 0 4px 4px 0;
-        font-size: 10.5pt;
-      }
-      .preview-content blockquote p { margin-bottom: 0; }
-      .preview-content p { margin-bottom: 12px; color: #4b5563; }
-      .preview-content ol { 
-        list-style-type: none; 
-        counter-reset: item; 
-        padding-left: 0; 
-      }
-      .preview-content ol > li { 
-        counter-increment: item; 
-        margin-bottom: 24px; 
-        position: relative; 
-        padding-top: 16px; 
-        border-top: 1px dashed #e5e7eb; 
-        padding-left: 24px; 
-      }
-      .preview-content ol > li::before { 
-        content: counter(item) "."; 
-        color: #2563eb; 
-        font-weight: 700; 
-        position: absolute; 
-        left: 0; 
-        top: 16px; 
-      }
-      .preview-content ol > li > strong:first-child, 
-      .preview-content ol > li > p:first-child > strong:first-child { 
-        color: #111827; 
-      }
-      
-      /* Chip for marks styling using inline code */
-      .preview-content p > code, 
-      .preview-content h1 > code, 
-      .preview-content h2 > code, 
-      .preview-content h3 > code, 
-      .preview-content li > code { 
-         background: #e0f2fe; 
-         color: #0369a1; 
-         border: 1px solid #bae6fd;
-         border-radius: 4px; 
-         padding: 3px 10px; 
-         font-weight: 700;
-         font-size: 9pt;
-         font-family: 'Inter', sans-serif;
-         float: right;
-         margin-top: -2px;
-      }
-      
-      /* Code block styling */
-      .preview-content pre {
-         background: #f8fafc;
-         color: #334155;
-         border-radius: 6px;
-         border: 1px solid #e2e8f0;
-         padding: 16px;
-         font-family: 'JetBrains Mono', 'Consolas', monospace;
-         font-size: 9.5pt;
-      }
-      .preview-content pre code {
-         background: transparent;
-         color: inherit;
-         border: none;
-         padding: 0;
-         float: none;
-         font-family: inherit;
-      }
-      
-      .preview-content ul { padding-left: 24px; margin-bottom: 16px; list-style-type: disc; }
-      .preview-content ul li { margin-bottom: 6px; color: #4b5563; border: none; padding: 0; }
-      .preview-content ul li::before { content: none; }
-      .preview-content strong { color: #374151; font-weight: 700; }
-    `
+        custom: ''
     };
 
     // --- Effects ---
@@ -733,7 +630,16 @@ export default function ZeropageMD() {
 
     // --- Styles Construction ---
 
-    // Base CSS needed for structure (reset)
+    const handleSelectTheme = (nextTheme) => {
+        setConfig(c => ({ ...c, theme: nextTheme }));
+        if (nextTheme === 'custom' && !customCSS.trim()) {
+            setActiveTab('css');
+        }
+    };
+
+    const isCustomTheme = config.theme === 'custom';
+
+    // Base CSS needed for structure (reset) — skipped completely in pure Custom CSS mode
     const basePreviewCSS = `
     .preview-content { font-size: 12pt; line-height: 1.6; box-sizing: border-box; width: 100%; }
     .preview-content * { box-sizing: border-box; }
@@ -771,8 +677,19 @@ export default function ZeropageMD() {
     ` : ''}
   `;
 
-    // Combine styles
-    const finalStyles = `${basePreviewCSS} \n ${themes[config.theme]} \n ${customCSS}`;
+    // Zero-specificity fallback for pure Custom CSS preview so any user rule overrides it without !important
+    const customPreviewFallbackCSS = `
+    :where(.preview-content) {
+      padding: 20mm;
+      background-color: ${config.darkModePdf ? '#1e1e1e' : '#ffffff'};
+      color: ${config.darkModePdf ? '#ffffff' : '#000000'};
+    }
+  `;
+
+    // Combine styles — in Custom mode, send strictly the user's custom CSS
+    const finalStyles = isCustomTheme
+        ? customCSS
+        : `${basePreviewCSS} \n ${themes[config.theme] || ''} \n ${customCSS}`;
 
     // Loading check removed
 
@@ -795,22 +712,30 @@ export default function ZeropageMD() {
                         </h1>
                         <p className="text-[10px] text-gray-500 font-mono tracking-widest uppercase mt-0.5 hidden sm:block">Markdown → PDF Studio</p>
                     </div>
+                    <button
+                        onClick={() => setShowGuide(true)}
+                        className="ml-1 p-1.5 rounded-md bg-gray-900 hover:bg-gray-800 border border-gray-700 hover:border-yellow-400/60 text-gray-400 hover:text-yellow-400 transition-colors"
+                        title="Tags, Syntax & Shortcuts Guide"
+                        aria-label="Open tags, syntax and shortcuts guide"
+                    >
+                        <Info size={16} />
+                    </button>
                 </div>
 
                 <div className="flex items-center gap-2 sm:gap-3">
                     {/* Theme Selector - Compact on Mobile */}
                     <div className="flex items-center bg-gray-900 rounded-lg p-1 border border-gray-800 hidden sm:flex">
                         {/* Professional / Clean Group */}
-                        {['professional', 'standard', 'academic', 'miktex'].map(t => (
+                        {['professional', 'standard', 'academic'].map(t => (
                             <button
                                 key={t}
-                                onClick={() => setConfig(c => ({ ...c, theme: t }))}
+                                onClick={() => handleSelectTheme(t)}
                                 className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all uppercase tracking-wide border ${config.theme === t
                                     ? 'bg-blue-600 text-white border-blue-500 shadow-sm'
                                     : 'text-gray-400 border-transparent hover:text-white'
                                     }`}
                             >
-                                {t === 'professional' ? 'Pro' : t === 'miktex' ? 'MiKTeX' : t}
+                                {t === 'professional' ? 'Pro' : t}
                             </button>
                         ))}
 
@@ -820,7 +745,7 @@ export default function ZeropageMD() {
                         {['zine', 'neon'].map(t => (
                             <button
                                 key={t}
-                                onClick={() => setConfig(c => ({ ...c, theme: t }))}
+                                onClick={() => handleSelectTheme(t)}
                                 className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all uppercase tracking-wide border ${config.theme === t
                                     ? 'bg-purple-600 text-white border-purple-500 shadow-sm'
                                     : 'text-gray-500 border-transparent hover:text-white'
@@ -829,23 +754,39 @@ export default function ZeropageMD() {
                                 {t}
                             </button>
                         ))}
+
+                        <div className="w-px h-4 bg-gray-700 mx-1"></div>
+
+                        {/* Pure Custom CSS Mode */}
+                        <button
+                            onClick={() => handleSelectTheme('custom')}
+                            className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all uppercase tracking-wide border ${config.theme === 'custom'
+                                ? 'bg-emerald-600 text-white border-emerald-500 shadow-sm'
+                                : 'text-gray-400 border-transparent hover:text-emerald-400'
+                                }`}
+                            title="Pure Custom CSS — disables base and theme styles"
+                        >
+                            Custom
+                        </button>
                     </div>
 
                     {/* Mobile Theme Selector (Dropdown substitute - simplified for now) */}
                     <select
                         value={config.theme}
-                        onChange={(e) => setConfig(c => ({ ...c, theme: e.target.value }))}
+                        onChange={(e) => handleSelectTheme(e.target.value)}
                         className="sm:hidden bg-gray-900 text-xs font-bold uppercase text-white border border-gray-800 rounded-lg py-1.5 px-2 outline-none focus:border-yellow-400"
                     >
                         <optgroup label="Professional">
                             <option value="professional">PRO</option>
                             <option value="standard">STANDARD</option>
                             <option value="academic">ACADEMIC</option>
-                            <option value="miktex">MIKTEX</option>
                         </optgroup>
                         <optgroup label="Creative">
                             <option value="zine">ZINE</option>
                             <option value="neon">NEON</option>
+                        </optgroup>
+                        <optgroup label="Custom">
+                            <option value="custom">CUSTOM CSS</option>
                         </optgroup>
                     </select>
 
@@ -939,15 +880,19 @@ export default function ZeropageMD() {
                             />
                         ) : (
                             <div className="absolute inset-0 flex flex-col">
-                                <div className="bg-[#111] p-3 text-xs text-gray-500 font-mono border-b border-gray-800 flex justify-between items-center">
-                                    <span>/* Override styles here */</span>
-                                    <button onClick={() => setCustomCSS('')} className="hover:text-red-400">Clear</button>
+                                <div className="bg-[#111] p-3 text-xs text-gray-500 font-mono border-b border-gray-800 flex justify-between items-center gap-2">
+                                    <span>
+                                        {isCustomTheme
+                                            ? '/* Pure Custom CSS mode — no base or theme styles applied */'
+                                            : '/* Override active theme styles here */'}
+                                    </span>
+                                    <button onClick={() => setCustomCSS('')} className="hover:text-red-400 shrink-0">Clear</button>
                                 </div>
                                 <textarea
                                     value={customCSS}
                                     onChange={(e) => setCustomCSS(e.target.value)}
                                     className="flex-1 w-full p-6 bg-[#0c0c0e] text-green-400 font-mono text-sm resize-none focus:outline-none leading-relaxed"
-                                    placeholder=".preview-content h1 { color: red; }"
+                                    placeholder={`.preview-content { font-family: Georgia, serif; color: #111; background: #fff; padding: 20mm; }\n.preview-content h1 { color: #b45309; }`}
                                     spellCheck="false"
                                 />
                             </div>
@@ -982,16 +927,22 @@ export default function ZeropageMD() {
                                 id="pdf-content"
                                 ref={previewRef}
                                 className={`preview-content relative overflow-hidden transition-colors duration-300 ease-in-out`}
-                                style={{
-                                    width: '210mm',
-                                    minHeight: '297mm',
-                                    padding: '20mm',
-                                    backgroundColor: config.darkModePdf ? '#1e1e1e' : 'white',
-                                    color: config.darkModePdf ? 'white' : 'black',
-                                }}
+                                style={isCustomTheme
+                                    ? {
+                                        width: '210mm',
+                                        minHeight: '297mm',
+                                    }
+                                    : {
+                                        width: '210mm',
+                                        minHeight: '297mm',
+                                        padding: '20mm',
+                                        backgroundColor: config.darkModePdf ? '#1e1e1e' : 'white',
+                                        color: config.darkModePdf ? 'white' : 'black',
+                                    }
+                                }
                             >
                                 {/* CSS Injection */}
-                                <style dangerouslySetInnerHTML={{ __html: finalStyles }} />
+                                <style dangerouslySetInnerHTML={{ __html: isCustomTheme ? `${customPreviewFallbackCSS}\n${finalStyles}` : finalStyles }} />
 
                                 <div dangerouslySetInnerHTML={{ __html: htmlContent }} />
 
@@ -1026,11 +977,192 @@ export default function ZeropageMD() {
                 </div>
 
             </main>
+
+            {showGuide && <SyntaxGuideModal onClose={() => setShowGuide(false)} />}
         </div>
     );
 }
 
 // Subcomponents
+
+const GUIDE_SECTIONS = [
+    {
+        title: 'Markdown & GFM Tags',
+        description: 'Parsed with GitHub Flavored Markdown and line breaks enabled.',
+        items: [
+            { label: 'Headings (H1–H6)', syntax: '# Heading 1\n## Heading 2\n### Heading 3' },
+            { label: 'Bold / Italic / Both', syntax: '**bold**  *italic*  ***bold italic***' },
+            { label: 'Strikethrough', syntax: '~~deleted text~~' },
+            { label: 'Unordered list', syntax: '- Item one\n- Item two' },
+            { label: 'Ordered list', syntax: '1. First\n2. Second' },
+            { label: 'Task checklist', syntax: '- [x] Done\n- [ ] To do' },
+            { label: 'Link', syntax: '[ZeropageMD](https://example.com)' },
+            { label: 'Image', syntax: '![Alt text](https://example.com/image.png)' },
+            { label: 'Blockquote', syntax: '> Quoted line' },
+            { label: 'Horizontal divider', syntax: '---' },
+            { label: 'Inline code', syntax: '`const x = 1;`' },
+            { label: 'Code block (highlighted)', syntax: '```javascript\nconsole.log("Hello");\n```' },
+            { label: 'Table with alignment', syntax: '| Left | Center | Right |\n| :--- | :---: | ---: |\n| A | B | C |' },
+            { label: 'Line break', syntax: 'Press Enter once (auto <br>)' },
+            { label: 'Raw HTML / manual list break', syntax: '<!-- list-break -->' },
+        ],
+    },
+    {
+        title: 'LaTeX Math (KaTeX)',
+        description: 'Math delimiters are protected before Markdown parsing. Ignored inside code blocks.',
+        items: [
+            { label: 'Inline math', syntax: '$E = mc^2$' },
+            { label: 'Inline alt delimiter', syntax: '\\(a^2 + b^2 = c^2\\)' },
+            { label: 'Block / display math', syntax: '$$\n\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}\n$$' },
+            { label: 'Block alt delimiter', syntax: '\\[\\int_0^1 x^2\\,dx = \\frac{1}{3}\\]' },
+            { label: 'Literal dollar sign', syntax: '\\$50' },
+        ],
+    },
+    {
+        title: 'Smart Auto-Fixes (Built In)',
+        description: 'Automatically cleans up common pasted LLM formatting glitches.',
+        items: [
+            { label: 'Missing space after #', syntax: '#Heading  →  # Heading' },
+            { label: 'Missing space in lists', syntax: '*Item  →  * Item   |   1.Item  →  1. Item' },
+            { label: 'Jammed bold + italic', syntax: 'End)***Start  →  End)** *Start' },
+            { label: 'Question lines break list', syntax: '4. Question?  →  4\\. Question?' },
+            { label: 'Reset numbered lists', syntax: '1. after 1–2 blank lines inserts <!-- list-break -->' },
+        ],
+    },
+    {
+        title: 'Toolbar Buttons & Shortcuts',
+        description: 'Quick actions in the Markdown toolbar and header.',
+        items: [
+            { label: 'UPLOAD button', syntax: 'Import local .md, .txt, or .markdown file' },
+            { label: 'H2 button (T icon)', syntax: 'Inserts "## " at cursor' },
+            { label: 'List button', syntax: 'Inserts "- " at cursor' },
+            { label: 'Code button (>_ icon)', syntax: 'Wraps selection in ``` ... ```' },
+            { label: 'Image button', syntax: 'Wraps selection in ![Caption](...)' },
+            { label: 'MARKDOWN / CSS tabs', syntax: 'Switch between content and stylesheet editor' },
+            { label: 'CUSTOM theme button', syntax: 'Pure custom CSS — disables base & theme styles' },
+            { label: 'Light / Dark toggle', syntax: 'Switch preview & PDF page backdrop' },
+            { label: 'WORD / EXPORT PDF', syntax: 'Download editable .doc or A4 PDF' },
+            { label: 'Browser editing keys', syntax: 'Ctrl/Cmd+Z undo · C/V/X copy/paste/cut · A select all' },
+            { label: 'Close this guide', syntax: 'Esc (or click outside)' },
+        ],
+    },
+    {
+        title: 'Custom CSS Selectors',
+        description: 'Select the CUSTOM theme to style purely from scratch, or add overrides on any built-in theme.',
+        items: [
+            { label: 'Page wrapper', syntax: '.preview-content { font-family: Georgia, serif; padding: 18mm; }' },
+            { label: 'Headings & paragraphs', syntax: '.preview-content h1 { color: #b45309; }\n.preview-content p { line-height: 1.7; }' },
+            { label: 'Code & inline code', syntax: '.preview-content pre { background: #111; color: #eee; padding: 1em; }' },
+            { label: 'Tables & quotes', syntax: '.preview-content table { width: 100%; border-collapse: collapse; }' },
+            { label: 'Print page size/margins', syntax: '@page { size: A4; margin: 15mm; }' },
+        ],
+    },
+];
+
+function SyntaxGuideModal({ onClose }) {
+    const [copiedKey, setCopiedKey] = useState(null);
+
+    useEffect(() => {
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape') onClose();
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [onClose]);
+
+    const handleCopy = async (text, key) => {
+        try {
+            await navigator.clipboard.writeText(text);
+            setCopiedKey(key);
+            setTimeout(() => setCopiedKey(prev => (prev === key ? null : prev)), 1500);
+        } catch {
+            // Clipboard API may be unavailable in some contexts
+        }
+    };
+
+    return (
+        <div
+            className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={onClose}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="syntax-guide-title"
+        >
+            <div
+                className="w-full max-w-3xl max-h-[85vh] bg-[#0c0c0e] border-2 border-gray-700 rounded-lg shadow-[8px_8px_0px_#000] flex flex-col overflow-hidden"
+                onClick={(e) => e.stopPropagation()}
+            >
+                <div className="px-5 py-4 border-b border-gray-800 bg-[#09090b] flex items-center justify-between shrink-0">
+                    <div className="flex items-center gap-2.5">
+                        <div className="w-7 h-7 bg-yellow-400 rounded-sm flex items-center justify-center text-black">
+                            <Info size={16} strokeWidth={2.5} />
+                        </div>
+                        <div>
+                            <h2 id="syntax-guide-title" className="text-sm sm:text-base font-black tracking-wide uppercase text-white">
+                                Tags, Syntax &amp; Shortcuts
+                            </h2>
+                            <p className="text-[11px] text-gray-500 font-mono">
+                                Click any snippet to copy · Press Esc to close
+                            </p>
+                        </div>
+                    </div>
+                    <button
+                        onClick={onClose}
+                        className="p-1.5 rounded-md text-gray-400 hover:text-white hover:bg-gray-800 transition-colors"
+                        aria-label="Close guide"
+                    >
+                        <X size={18} />
+                    </button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-5 space-y-6">
+                    {GUIDE_SECTIONS.map((section, sIdx) => (
+                        <section key={section.title}>
+                            <div className="mb-2.5">
+                                <h3 className="text-xs font-black uppercase tracking-widest text-yellow-400">
+                                    {section.title}
+                                </h3>
+                                <p className="text-xs text-gray-500 mt-0.5">{section.description}</p>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                {section.items.map((item, iIdx) => {
+                                    const key = `${sIdx}-${iIdx}`;
+                                    const isCopied = copiedKey === key;
+                                    const isCopyable = section.title !== 'Toolbar Buttons & Shortcuts' && section.title !== 'Smart Auto-Fixes (Built In)';
+                                    return (
+                                        <div
+                                            key={key}
+                                            className="bg-[#121216] border border-gray-800 rounded-md p-2.5 flex flex-col gap-1.5"
+                                        >
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="text-[11px] font-bold text-gray-300">
+                                                    {item.label}
+                                                </span>
+                                                {isCopyable && (
+                                                    <button
+                                                        onClick={() => handleCopy(item.syntax, key)}
+                                                        className="text-[10px] font-mono text-gray-500 hover:text-yellow-400 flex items-center gap-1 transition-colors shrink-0"
+                                                        title="Copy snippet"
+                                                    >
+                                                        {isCopied ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+                                                        {isCopied ? 'Copied' : 'Copy'}
+                                                    </button>
+                                                )}
+                                            </div>
+                                            <pre className="text-[11px] font-mono text-emerald-400 whitespace-pre-wrap break-words leading-snug bg-black/40 rounded px-2 py-1.5 border border-gray-800/80">
+                                                {item.syntax}
+                                            </pre>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </section>
+                    ))}
+                </div>
+            </div>
+        </div>
+    );
+}
 
 function TabButton({ active, onClick, icon: Icon, label, badge }) {
     return (
