@@ -672,8 +672,13 @@ export default function ZeropageMD() {
                 block.style.breakInside = '';
             });
 
-            // Send request to our new backend API
-            const response = await fetch('/api/pdf', {
+            // Send request to our backend API (local /api/pdf or external Vercel URL)
+            const configuredPdfApi = (process.env.NEXT_PUBLIC_PDF_API_URL || 'https://zeropagemd.vercel.app').trim().replace(/\/+$/, '');
+            const pdfEndpoint = configuredPdfApi
+                ? (configuredPdfApi.endsWith('/api/pdf') ? configuredPdfApi : `${configuredPdfApi}/api/pdf`)
+                : '/api/pdf';
+
+            const response = await fetch(pdfEndpoint, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -691,7 +696,7 @@ export default function ZeropageMD() {
 
             // Convert response to a Blob
             const blob = await response.blob();
-            
+
             // Create a temporary link to trigger download
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -699,7 +704,7 @@ export default function ZeropageMD() {
             a.download = `zeropage_${Date.now()}.pdf`;
             document.body.appendChild(a);
             a.click();
-            
+
             // Cleanup
             window.URL.revokeObjectURL(url);
             document.body.removeChild(a);

@@ -2,6 +2,8 @@ node_modules
 .env*
 dist
 .next
+out
+.api-export-backup
 
 # Personal / Report files
 final report.md

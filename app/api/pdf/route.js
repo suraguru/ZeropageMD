@@ -6,6 +6,56 @@ import fs from 'fs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
+function getCorsHeaders(req) {
+    const allowedOriginsEnv = (process.env.ALLOWED_ORIGINS || '').trim();
+    const requestOrigin = req.headers.get('origin');
+
+    const headers = {
+        'Access-Control-Allow-Methods': 'POST, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type',
+        'Access-Control-Expose-Headers': 'Content-Disposition',
+        'Access-Control-Max-Age': '86400',
+    };
+
+    if (!allowedOriginsEnv) {
+        headers['Access-Control-Allow-Origin'] = '*';
+        return { headers, allowed: true };
+    }
+
+    const allowedOrigins = allowedOriginsEnv
+        .split(',')
+        .map(origin => origin.trim().replace(/\/+$/, ''))
+        .filter(Boolean);
+
+    if (allowedOrigins.includes('*')) {
+        headers['Access-Control-Allow-Origin'] = '*';
+        return { headers, allowed: true };
+    }
+
+    const normalizedOrigin = requestOrigin?.replace(/\/+$/, '');
+    if (normalizedOrigin && allowedOrigins.includes(normalizedOrigin)) {
+        headers['Access-Control-Allow-Origin'] = normalizedOrigin;
+        headers['Vary'] = 'Origin';
+        return { headers, allowed: true };
+    }
+
+    // Allow non-browser or same-origin requests without an Origin header
+    if (!requestOrigin) {
+        return { headers, allowed: true };
+    }
+
+    headers['Vary'] = 'Origin';
+    return { headers, allowed: false };
+}
+
+export async function OPTIONS(req) {
+    const { headers, allowed } = getCorsHeaders(req);
+    return new NextResponse(null, {
+        status: allowed ? 204 : 403,
+        headers,
+    });
+}
+
 async function getBrowser() {
     const isVercel = process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_VERSION;
 
@@ -43,13 +93,18 @@ async function getBrowser() {
 }
 
 export async function POST(req) {
+    const { headers: corsHeaders, allowed } = getCorsHeaders(req);
+    if (!allowed) {
+        return new NextResponse('Origin not allowed', { status: 403, headers: corsHeaders });
+    }
+
     let browser;
     try {
         const body = await req.json();
         const { html, css, themeConfig } = body;
 
         if (!html) {
-            return new NextResponse('HTML content is required', { status: 400 });
+            return new NextResponse('HTML content is required', { status: 400, headers: corsHeaders });
         }
 
         // We wrap the incoming HTML/CSS with standard dependencies (KaTeX, Highlight.js, fonts)
@@ -111,6 +166,7 @@ export async function POST(req) {
         return new NextResponse(pdfBuffer, {
             status: 200,
             headers: {
+                ...corsHeaders,
                 'Content-Type': 'application/pdf',
                 'Content-Disposition': 'attachment; filename="zeropage.pdf"'
             }
@@ -118,7 +174,7 @@ export async function POST(req) {
 
     } catch (error) {
         console.error('Error generating PDF:', error);
-        return new NextResponse('Error generating PDF', { status: 500 });
+        return new NextResponse('Error generating PDF', { status: 500, headers: corsHeaders });
     } finally {
         if (browser) {
             await browser.close().catch(() => {});
