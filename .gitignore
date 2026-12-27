@@ -5,8 +5,21 @@ dist
 out
 .api-export-backup
 
-# Personal / Report files
+# Personal / Report / Viva / Synopsis files
 final report.md
+Final_Year_Project_Report.md
+ZPMD final report.*
+ZeropageMD_Viva_Study_Guide.pdf
+ZeropageMD_2_Page_Synopsis.pdf
 Manish KP Synopsis.htm
 Manish KP Synopsis.pdf
 Manish KP Synopsis_files/
+WhatsApp Image*.jpeg
+
+# Office temp / lock files
+~$*
+*.tmp
+
+# Local agent skills
+.agents/
+skills-lock.json
