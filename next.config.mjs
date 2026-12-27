@@ -4,6 +4,13 @@ const isStaticExport = process.env.STATIC_EXPORT === 'true';
 const nextConfig = {
     experimental: {
         serverComponentsExternalPackages: ['@sparticuz/chromium', 'puppeteer-core'],
+        ...(isStaticExport
+            ? {}
+            : {
+                outputFileTracingIncludes: {
+                    '/api/pdf': ['./node_modules/@sparticuz/chromium/bin/**/*'],
+                },
+            }),
     },
     ...(isStaticExport
         ? {

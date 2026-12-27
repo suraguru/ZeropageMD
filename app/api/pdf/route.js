@@ -61,11 +61,19 @@ async function getBrowser() {
 
     if (isVercel) {
         chromium.setGraphicsMode = false;
+        const defaultViewport = {
+            deviceScaleFactor: 1,
+            hasTouch: false,
+            height: 1080,
+            isLandscape: true,
+            isMobile: false,
+            width: 1920,
+        };
         return puppeteer.launch({
-            args: chromium.args,
-            defaultViewport: chromium.defaultViewport,
+            args: await puppeteer.defaultArgs({ args: chromium.args, headless: 'shell' }),
+            defaultViewport,
             executablePath: await chromium.executablePath(),
-            headless: chromium.headless,
+            headless: 'shell',
         });
     }
 
@@ -177,7 +185,7 @@ export async function POST(req) {
         return new NextResponse('Error generating PDF', { status: 500, headers: corsHeaders });
     } finally {
         if (browser) {
-            await browser.close().catch(() => {});
+            await browser.close().catch(() => { });
         }
     }
 }
