@@ -17,8 +17,8 @@ import {
     Check
 } from 'lucide-react';
 import { marked } from 'marked';
+import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import renderMathInElement from 'katex/dist/contrib/auto-render';
 import hljs from 'highlight.js';
 import 'highlight.js/styles/github-dark.css';
 import { markedHighlight } from 'marked-highlight';
@@ -64,12 +64,22 @@ export default function ZeropageMD() {
         });
     }, []);
 
-    // Update HTML & Highlight & Math
+    // Update HTML (code highlighted via markedHighlight, math rendered via katex.renderToString
+    // so React state re-renders like Dark toggle, resize, or modals can never wipe rendered KaTeX DOM)
     useEffect(() => {
-        // --- Math Protection ---
-        // Marked eats backslashes and underscores, breaking LaTeX.
-        // Strategy: Replace math with placeholders -> Parse MD -> Restore Math
         let protectedMd = markdown;
+
+        // 0. Stash fenced and inline code first so pre-processing and math regexes never touch code
+        const codeItems = [];
+        const storeCode = (match) => {
+            codeItems.push(match);
+            return `%%%CODE_ITEM_${codeItems.length - 1}%%%`;
+        };
+        protectedMd = protectedMd.replace(/(^|\n)(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\2[ \t]*\r?(?=\n|$)/g, (match, prefix) => {
+            const fence = match.slice(prefix.length);
+            return prefix + storeCode(fence);
+        });
+        protectedMd = protectedMd.replace(/(?<!`)(`+)(?!`)([^\n]+?)(?<!`)\1(?!`)/g, (match) => storeCode(match));
 
         // --- Lenient Parsing Pre-processing ---
         // 1. Lenient Headers: Fix "#Header" -> "# Header"
@@ -96,100 +106,84 @@ export default function ZeropageMD() {
         // Pattern: [End of line item] -> [1-2 blank lines] -> [Start of "1. "]
         protectedMd = protectedMd.replace(/(^|\n)(\d+\.[ \t].+)(\n{1,2})(1\.[ \t])/g, '$1$2\n\n<!-- list-break -->\n\n$4');
 
+        // --- Math Protection & Rendering ---
+        // Marked eats backslashes and underscores, breaking LaTeX.
+        // Strategy: Replace math with placeholders -> Restore code -> Parse MD -> Render math with KaTeX
         const mathItems = [];
 
         // 1. Defuse Escaped Dollars (\$ -> unique placeholder)
         const ESCAPED_DOLLAR = '%%%ESCAPED_DOLLAR%%%';
         protectedMd = protectedMd.replace(/\\\$/g, ESCAPED_DOLLAR);
 
-        // Helper: stash math match and return unique placeholder
-        const storeMathBlock = (fullMatch) => {
-            mathItems.push(fullMatch);
+        // Helper: stash math expression with display mode and return unique placeholder
+        const storeMathBlock = (formula, displayMode) => {
+            mathItems.push({ formula, displayMode });
             return `%%%MATH_ITEM_${mathItems.length - 1}%%%`;
         };
 
         // 2. Protect Block Math ($$ ... $$), avoiding '$$$' (3 dollars) as a block start/end
-        protectedMd = protectedMd.replace(/(^|[^\$])(\$\$[\s\S]+?\$\$)(?!\$)/g, (match, prefix, block) => {
-            return prefix + storeMathBlock(block);
+        protectedMd = protectedMd.replace(/(^|[^\$])(\$\$([\s\S]+?)\$\$)(?!\$)/g, (match, prefix, _fullMatch, innerContent) => {
+            return prefix + storeMathBlock(innerContent.trim(), true);
         });
 
         // 3. Protect Inline Math ($ ... $)
         // Permissive regex catches "$ \cup $" (spaces), while checking content to avoid currency false positives.
-        protectedMd = protectedMd.replace(/(^|[^\$])(\$([^$\n]+?)\$)(?!\$)/g, (match, prefix, fullMatch, innerContent) => {
+        protectedMd = protectedMd.replace(/(^|[^\$])(\$([^$\n]+?)\$)(?!\$)/g, (match, prefix, _fullMatch, innerContent) => {
             const isCurrency = /^\s*\d/.test(innerContent); // Starts with digit? "$50"
             const hasLatex = /[\\{}^_]/.test(innerContent); // Has LaTeX chars? \cup, ^{2}, _{i}
             const hasStrictSpacing = !/^\s/.test(innerContent) && !/\s$/.test(innerContent) && !isCurrency;
 
             if (hasLatex || hasStrictSpacing) {
-                return prefix + storeMathBlock(fullMatch);
+                return prefix + storeMathBlock(innerContent, false);
             }
             return match;
         });
 
         // 3b. Protect LaTeX delimiters \[ ... \] (Display Math)
-        protectedMd = protectedMd.replace(/(\\\[[\s\S]+?\\\])/g, (match) => {
-            return storeMathBlock(match);
+        protectedMd = protectedMd.replace(/\\\[([\s\S]+?)\\\]/g, (_match, innerContent) => {
+            return storeMathBlock(innerContent.trim(), true);
         });
 
         // 3c. Protect LaTeX delimiters \( ... \) (Inline Math)
-        protectedMd = protectedMd.replace(/(\\\([\s\S]+?\\\))/g, (match) => {
-            return storeMathBlock(match);
+        protectedMd = protectedMd.replace(/\\\(([\s\S]+?)\\\)/g, (_match, innerContent) => {
+            return storeMathBlock(innerContent, false);
         });
 
-        // 4. Parse Markdown into HTML
+        // 4. Restore code blocks/spans before marked.parse so markedHighlight highlights them normally
+        codeItems.forEach((item, index) => {
+            protectedMd = protectedMd.replace(`%%%CODE_ITEM_${index}%%%`, () => item);
+        });
+
+        // 5. Parse Markdown into HTML
         let rawHtml = marked.parse(protectedMd);
 
-        // 5. Restore Math items (HTML Escaped) using a replacer callback so "$$" is not collapsed to "$"
-        mathItems.forEach((item, index) => {
-            const escaped = item
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/"/g, "&quot;")
-                .replace(/'/g, "&#039;");
-
-            rawHtml = rawHtml.replace(`%%%MATH_ITEM_${index}%%%`, () => escaped);
+        // 6. Render Math items directly into KaTeX HTML (replacer callback prevents "$" pattern substitution)
+        mathItems.forEach(({ formula, displayMode }, index) => {
+            const restoredFormula = formula.split(ESCAPED_DOLLAR).join('\\$');
+            let rendered;
+            try {
+                rendered = katex.renderToString(restoredFormula, {
+                    displayMode,
+                    throwOnError: false,
+                });
+            } catch (e) {
+                console.warn("KaTeX error:", e);
+                const escaped = restoredFormula
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;")
+                    .replace(/'/g, "&#039;");
+                rendered = displayMode ? `$$${escaped}$$` : `$${escaped}$`;
+            }
+            rawHtml = rawHtml.replace(`%%%MATH_ITEM_${index}%%%`, () => rendered);
         });
 
-        // 6. Restore Escaped Dollars (as literal '$')
+        // 7. Restore Escaped Dollars (as literal '$')
         rawHtml = rawHtml.split(ESCAPED_DOLLAR).join('$');
 
         setHtmlContent(rawHtml);
-
-        const renderTimer = setTimeout(() => {
-            if (previewRef.current) {
-                // Highlight Code
-                if (hljs) {
-                    try {
-                        previewRef.current.querySelectorAll('pre code').forEach((block) => {
-                            hljs.highlightElement(block);
-                        });
-                    } catch (e) {
-                        console.warn("Highlight.js error:", e);
-                    }
-                }
-                // Render Math (KaTeX)
-                if (renderMathInElement) {
-                    try {
-                        renderMathInElement(previewRef.current, {
-                            delimiters: [
-                                { left: '$$', right: '$$', display: true },
-                                { left: '$', right: '$', display: false },
-                                { left: '\\(', right: '\\)', display: false },
-                                { left: '\\[', right: '\\]', display: true }
-                            ],
-                            throwOnError: false,
-                            ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code"]
-                        });
-                    } catch (e) {
-                        console.warn("KaTeX error:", e);
-                    }
-                }
-            }
-        }, 50);
-
-        return () => clearTimeout(renderTimer);
-    }, [markdown, config.theme]);
+    }, [markdown]);
 
     // Scaling Observer
     useEffect(() => {
